@@ -3,7 +3,6 @@ package top.yogiczy.mytv.ui.screens.leanback.settings.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +16,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.foundation.lazy.list.TvLazyColumn
 import top.yogiczy.mytv.data.utils.Constants
 import top.yogiczy.mytv.ui.screens.leanback.settings.LeanbackSettingsViewModel
+import top.yogiczy.mytv.ui.screens.leanback.tablet.LocalTabletControls
 import top.yogiczy.mytv.ui.theme.LeanbackTheme
 import top.yogiczy.mytv.ui.utils.SP
 import top.yogiczy.mytv.utils.humanizeMs
@@ -27,21 +27,17 @@ fun LeanbackSettingsCategoryUI(
     modifier: Modifier = Modifier,
     settingsViewModel: LeanbackSettingsViewModel = viewModel(),
 ) {
+    val tablet = LocalTabletControls.current
     TvLazyColumn(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(vertical = 10.dp),
     ) {
-        item {
+        if (!tablet) item {
             LeanbackSettingsCategoryListItem(
                 headlineContent = "节目进度",
                 supportingContent = "在频道项底部显示当前节目进度条",
-                trailingContent = {
-                    Switch(
-                        checked = settingsViewModel.uiShowEpgProgrammeProgress,
-                        onCheckedChange = null
-                    )
-                },
+                checked = settingsViewModel.uiShowEpgProgrammeProgress,
                 onSelected = {
                     settingsViewModel.uiShowEpgProgrammeProgress =
                         !settingsViewModel.uiShowEpgProgrammeProgress
@@ -49,16 +45,11 @@ fun LeanbackSettingsCategoryUI(
             )
         }
 
-        item {
+        if (!tablet) item {
             LeanbackSettingsCategoryListItem(
                 headlineContent = "经典选台界面",
                 supportingContent = "将选台界面替换为经典三段式结构",
-                trailingContent = {
-                    Switch(
-                        checked = settingsViewModel.uiUseClassicPanelScreen,
-                        onCheckedChange = null
-                    )
-                },
+                checked = settingsViewModel.uiUseClassicPanelScreen,
                 onSelected = {
                     settingsViewModel.uiUseClassicPanelScreen =
                         !settingsViewModel.uiUseClassicPanelScreen
@@ -66,7 +57,7 @@ fun LeanbackSettingsCategoryUI(
             )
         }
 
-        item {
+        if (!tablet) item {
             val timeShowRangeSeconds = Constants.UI_TIME_SHOW_RANGE / 1000
 
             LeanbackSettingsCategoryListItem(
@@ -93,12 +84,7 @@ fun LeanbackSettingsCategoryUI(
         item {
             LeanbackSettingsCategoryListItem(
                 headlineContent = "画中画模式",
-                trailingContent = {
-                    Switch(
-                        checked = settingsViewModel.uiPipMode,
-                        onCheckedChange = null
-                    )
-                },
+                checked = settingsViewModel.uiPipMode,
                 onSelected = {
                     settingsViewModel.uiPipMode =
                         !settingsViewModel.uiPipMode
@@ -106,7 +92,7 @@ fun LeanbackSettingsCategoryUI(
             )
         }
 
-        item {
+        if (!tablet) item {
             LeanbackSettingsCategoryListItem(
                 headlineContent = "超时自动关闭界面",
                 supportingContent = "影响选台界面，快捷操作界面",
@@ -115,7 +101,7 @@ fun LeanbackSettingsCategoryUI(
             )
         }
 
-        item {
+        if (!tablet) item {
             var showDialog by remember { mutableStateOf(false) }
             val scaleOptions = listOf(0.8f, 1f, 1.1f, 1.2f, 1.3f, 1.5f, 2f)
 
@@ -139,7 +125,7 @@ fun LeanbackSettingsCategoryUI(
             )
         }
 
-        item {
+        if (!tablet) item {
             var showDialog by remember { mutableStateOf(false) }
             val scaleOptions = listOf(0.8f, 1f, 1.2f, 1.5f, 2f)
 

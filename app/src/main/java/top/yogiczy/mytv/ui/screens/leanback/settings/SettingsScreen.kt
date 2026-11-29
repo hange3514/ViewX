@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.ui.rememberLeanbackChildPadding
 import top.yogiczy.mytv.ui.screens.leanback.settings.components.LeanbackSettingsCategoryContent
 import top.yogiczy.mytv.ui.screens.leanback.settings.components.LeanbackSettingsCategoryList
+import top.yogiczy.mytv.ui.screens.leanback.tablet.LocalTabletControls
 import top.yogiczy.mytv.ui.theme.LeanbackTheme
 import top.yogiczy.mytv.ui.utils.SP
 import top.yogiczy.mytv.ui.utils.tvTouchClickable
@@ -30,15 +31,25 @@ import top.yogiczy.mytv.ui.utils.tvTouchClickable
 fun LeanbackSettingsScreen(
     modifier: Modifier = Modifier,
     onClose: () -> Unit = {},
+    initialCategory: LeanbackSettingsCategories? = null,
 ) {
     val childPadding = rememberLeanbackChildPadding()
 
-    var focusedCategory by remember {
+    var focusedCategory by remember(initialCategory) {
         mutableStateOf(
-            LeanbackSettingsCategories.entries
+            initialCategory ?: LeanbackSettingsCategories.entries
                 .firstOrNull { it.name == SP.uiSettingsLastCategory }
                 ?: LeanbackSettingsCategories.entries.first()
         )
+    }
+
+    val selectCategory: (LeanbackSettingsCategories) -> Unit = {
+        focusedCategory = it
+        SP.uiSettingsLastCategory = it.name
+    }
+    if (LocalTabletControls.current) {
+        TabletSettingsScreen(modifier, focusedCategory, selectCategory, onClose)
+        return
     }
 
     BoxWithConstraints(
@@ -71,10 +82,7 @@ fun LeanbackSettingsScreen(
                 LeanbackSettingsCategoryList(
                     modifier = Modifier.width(if (compact) 168.dp else 200.dp),
                     focusedCategoryProvider = { focusedCategory },
-                    onFocused = {
-                        focusedCategory = it
-                        SP.uiSettingsLastCategory = it.name
-                    },
+                    onFocused = selectCategory,
                 )
             }
 

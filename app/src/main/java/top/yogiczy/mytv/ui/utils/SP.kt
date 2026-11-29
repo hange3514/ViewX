@@ -171,7 +171,9 @@ object SP {
 
     /** 设备显示类型 */
     var appDeviceDisplayType: AppDeviceDisplayType
-        get() = AppDeviceDisplayType.fromValue(sp.getInt(KEY.APP_DEVICE_DISPLAY_TYPE.name, 0))
+        get() = AppDeviceDisplayType.fromValue(
+            sp.getInt(KEY.APP_DEVICE_DISPLAY_TYPE.name, AppDeviceDisplayType.AUTO.value)
+        )
         set(value) = sp.edit().putInt(KEY.APP_DEVICE_DISPLAY_TYPE.name, value.value).apply()
 
     /** ==================== 调式 ==================== */
@@ -371,6 +373,8 @@ object SP {
     }
 
     enum class AppDeviceDisplayType(val value: Int) {
+        AUTO(3),
+
         /** tv端 */
         LEANBACK(0),
 
@@ -382,7 +386,7 @@ object SP {
 
         companion object {
             fun fromValue(value: Int): AppDeviceDisplayType {
-                return entries.firstOrNull { it.value == value } ?: LEANBACK
+                return entries.firstOrNull { it.value == value } ?: AUTO
             }
         }
     }

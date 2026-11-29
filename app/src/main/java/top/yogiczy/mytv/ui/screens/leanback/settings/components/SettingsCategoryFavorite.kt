@@ -3,7 +3,6 @@ package top.yogiczy.mytv.ui.screens.leanback.settings.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,12 +29,7 @@ fun LeanbackSettingsCategoryFavorite(
         item {
             LeanbackSettingsCategoryListItem(
                 headlineContent = "收藏启用",
-                trailingContent = {
-                    Switch(
-                        checked = settingsViewModel.iptvChannelFavoriteEnable,
-                        onCheckedChange = null
-                    )
-                },
+                checked = settingsViewModel.iptvChannelFavoriteEnable,
                 onSelected = {
                     settingsViewModel.iptvChannelFavoriteEnable =
                         !settingsViewModel.iptvChannelFavoriteEnable

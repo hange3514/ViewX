@@ -2,6 +2,7 @@ package top.yogiczy.mytv.ui.screens.leanback.main.components
 
 import android.os.SystemClock
 import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -56,8 +57,10 @@ import top.yogiczy.mytv.ui.screens.leanback.panel.rememberLeanbackPanelChannelNo
 import top.yogiczy.mytv.ui.screens.leanback.quickpanel.LeanbackQuickPanelScreen
 import top.yogiczy.mytv.ui.screens.leanback.settings.LeanbackSettingsScreen
 import top.yogiczy.mytv.ui.screens.leanback.settings.LeanbackSettingsViewModel
+import top.yogiczy.mytv.ui.screens.leanback.tablet.LocalTabletControls
+import top.yogiczy.mytv.ui.screens.leanback.tablet.TabletChannelGuide
+import top.yogiczy.mytv.ui.screens.leanback.tablet.TabletPlayerControls
 import top.yogiczy.mytv.ui.screens.leanback.toast.LeanbackToastState
-import top.yogiczy.mytv.ui.screens.leanback.update.LeanbackUpdateScreen
 import top.yogiczy.mytv.ui.screens.leanback.video.LeanbackVideoScreen
 import top.yogiczy.mytv.ui.screens.leanback.video.rememberLeanbackVideoPlayerState
 import top.yogiczy.mytv.ui.utils.LiveSettingsBus
@@ -80,6 +83,7 @@ fun LeanbackMainContent(
     epgList: EpgList = EpgList(),
     settingsViewModel: LeanbackSettingsViewModel = viewModel(),
 ) {
+    val tabletControls = LocalTabletControls.current
     val configuration = LocalConfiguration.current
     val coroutineScope = rememberCoroutineScope()
 
@@ -137,10 +141,28 @@ fun LeanbackMainContent(
     }
 
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(noOverlayVisible) {
+    LaunchedEffect(noOverlayVisible, tabletControls) {
         // 当所有浮层关闭后，把焦点切回主播放区
-        if (noOverlayVisible) {
+        if (noOverlayVisible && !tabletControls) {
             focusRequester.requestFocus()
+        }
+    }
+
+    var tabletControlsVisible by remember { mutableStateOf(true) }
+    var tabletGuideFirst by remember { mutableStateOf(false) }
+    var tabletInteraction by remember { mutableIntStateOf(0) }
+    fun showTabletControls() {
+        tabletControlsVisible = true
+        tabletInteraction++
+    }
+
+    LaunchedEffect(tabletControls, noOverlayVisible, mainContentState.currentIptv, mainContentState.isReplayMode) {
+        if (tabletControls && noOverlayVisible) showTabletControls()
+    }
+    LaunchedEffect(tabletControlsVisible, tabletInteraction, noOverlayVisible, mainContentState.isReplayPaused) {
+        if (tabletControls && tabletControlsVisible && noOverlayVisible && !mainContentState.isReplayPaused) {
+            delay(7_000)
+            tabletControlsVisible = false
         }
     }
 
@@ -311,6 +333,9 @@ fun LeanbackMainContent(
             else if (mainContentState.isSettingsVisible) mainContentState.isSettingsVisible = false
             else if (mainContentState.isQuickPanelVisible) mainContentState.isQuickPanelVisible = false
             else if (mainContentState.isPanelVisible) mainContentState.isPanelVisible = false
+            else if (mainContentState.isReplayMode && tabletControls) {
+                mainContentState.exitReplayMode()
+            }
             else if (mainContentState.isReplayMode) {
                 val now = SystemClock.uptimeMillis()
                 if (lastReplayExitBackAt != 0L &&
@@ -445,7 +470,7 @@ fun LeanbackMainContent(
         LeanbackVideoScreen(
             state = videoPlayerState,
             showMetadataProvider = showMetadataProvider,
-            modifier = Modifier
+            modifier = if (tabletControls) Modifier else Modifier
                 .focusRequester(focusRequester)
                 .onFocusChanged {
                     if (!it.hasFocus) {
@@ -501,7 +526,7 @@ fun LeanbackMainContent(
                 ),
         )
 
-        LeanbackReplayControlBar(
+        if (!tabletControls) LeanbackReplayControlBar(
             visibleProvider = { replayBarVisible.value },
             replayProgrammeProvider = replayProgrammeProvider,
             currentPositionMsProvider = { mainContentState.replayCurrentPositionMs },
@@ -524,7 +549,87 @@ fun LeanbackMainContent(
             },
         )
 
-        CompositionLocalProvider(
+        if (tabletControls) {
+            if (noOverlayVisible) {
+                val replay = mainContentState.isReplayMode
+                val currentChannel = mainContentState.currentIptv
+                val now = System.currentTimeMillis()
+                TabletPlayerControls(
+                    channelName = currentChannel.channelName.ifBlank { currentChannel.name },
+                    programmeTitle = if (replay) mainContentState.replayProgramme?.title
+                        else epgProvider()?.programmes?.firstOrNull {
+                            it.startAt <= now && now < it.endAt
+                        }?.title,
+                    isSwitching = !videoPlayerState.hasStartedPlayback && videoPlayerState.error == null,
+                    visible = tabletControlsVisible || mainContentState.isReplayPaused,
+                    isReplay = replay,
+                    isPaused = mainContentState.isReplayPaused,
+                    elapsedMs = mainContentState.replayCurrentPositionMs,
+                    durationMs = mainContentState.replayDurationMs,
+                    lineCount = currentChannel.urlList.size,
+                    selectedLine = mainContentState.currentIptvUrlIdx,
+                    onToggleControls = {
+                        if (tabletControlsVisible) tabletControlsVisible = false else showTabletControls()
+                    },
+                    onInteraction = { showTabletControls() },
+                    onChannels = {
+                        tabletGuideFirst = false
+                        mainContentState.isPanelVisible = true
+                    },
+                    onGuide = {
+                        tabletGuideFirst = true
+                        mainContentState.isPanelVisible = true
+                    },
+                    onSettings = { mainContentState.isSettingsVisible = true },
+                    onPrevious = {
+                        showTabletControls()
+                        mainContentState.changeCurrentIptvToPrev()
+                    },
+                    onNext = {
+                        showTabletControls()
+                        mainContentState.changeCurrentIptvToNext()
+                    },
+                    onTogglePause = {
+                        showTabletControls()
+                        mainContentState.toggleReplayPause()
+                    },
+                    onSeek = { target ->
+                        showTabletControls()
+                        mainContentState.seekReplayToPosition(target, preservePause = true)
+                    },
+                    onSkip = { offset ->
+                        showTabletControls()
+                        mainContentState.skipTabletReplay(offset)
+                    },
+                    onReturnToLive = { mainContentState.exitReplayMode() },
+                    onAspectRatio = {
+                        showTabletControls()
+                        videoPlayerState.aspectRatio = if (videoPlayerState.aspectRatio == 16f / 9f) 4f / 3f else 16f / 9f
+                    },
+                    onSelectLine = { index ->
+                        showTabletControls()
+                        onIptvUrlIdxChange(index)
+                    },
+                )
+            }
+            if (mainContentState.isPanelVisible) {
+                TabletChannelGuide(
+                    channelGroups = iptvGroupList,
+                    epgList = epgList,
+                    currentChannel = mainContentState.currentIptv,
+                    favoriteChannelNames = settingsViewModel.iptvChannelFavoriteList,
+                    onChannelSelected = onIptvSelected,
+                    onPlayCatchup = onPlayCatchup,
+                    onToggleFavorite = onIptvFavoriteToggle,
+                    onDismiss = { mainContentState.isPanelVisible = false },
+                    startOnGuide = tabletGuideFirst,
+                    favoritesEnabled = settingsViewModel.iptvChannelFavoriteEnable,
+                    replayEnabled = settingsViewModel.epgReplayEnable,
+                )
+            }
+        }
+
+        if (!tabletControls) CompositionLocalProvider(
             LocalDensity provides Density(
                 density = LocalDensity.current.density * uiDensityScaleRatio,
                 fontScale = LocalDensity.current.fontScale * uiFontScaleRatio,
@@ -620,7 +725,7 @@ fun LeanbackMainContent(
         }
 
         val quickPanelVisible = remember {
-            { mainContentState.isQuickPanelVisible && !mainContentState.isSettingsVisible }
+            { !tabletControls && mainContentState.isQuickPanelVisible && !mainContentState.isSettingsVisible }
         }
         LeanbackVisible(quickPanelVisible) {
             LeanbackQuickPanelScreen(
@@ -648,7 +753,6 @@ fun LeanbackMainContent(
             LeanbackMonitorScreen()
         }
 
-        LeanbackUpdateScreen()
     }
 }
 
@@ -657,16 +761,18 @@ fun LeanbackBackPressHandledArea(
     onBackPressed: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
-) = Box(
-    modifier = Modifier
-        .onPreviewKeyEvent {
-            if (it.key == Key.Back && it.type == KeyEventType.KeyUp) {
+) {
+    val tabletControls = LocalTabletControls.current
+    BackHandler(enabled = tabletControls, onBack = onBackPressed)
+    Box(
+        modifier = Modifier.onPreviewKeyEvent {
+            if (!tabletControls && it.key == Key.Back && it.type == KeyEventType.KeyUp) {
                 onBackPressed()
                 true
             } else {
                 false
             }
-        }
-        .then(modifier),
-    content = content,
-)
+        }.then(modifier),
+        content = content,
+    )
+}

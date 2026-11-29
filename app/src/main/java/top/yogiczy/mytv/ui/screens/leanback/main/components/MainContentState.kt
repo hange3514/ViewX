@@ -76,6 +76,7 @@ class LeanbackMainContentState(
     val isReplayPaused get() = _isReplayPaused
 
     private var _replayCatchupEndAt by mutableStateOf(0L)
+    val replayDurationMs get() = _replayProgramme?.let { (_replayCatchupEndAt - it.startAt).coerceAtLeast(0L) } ?: 0L
 
     private var _replayCurrentPositionMs by mutableStateOf(0L)
     val replayCurrentPositionMs get() = _replayCurrentPositionMs
@@ -406,10 +407,9 @@ class LeanbackMainContentState(
     }
 
     private fun changeLiveSource(iptv: Iptv, urlIdx: Int?, isRecovery: Boolean) {
-        _isPanelVisible = false
-
         // 无可用线路的频道（如空源/解析异常）直接忽略，防止下标越界
         if (iptv.urlList.isEmpty()) return
+        if (!isRecovery) _isPanelVisible = false
 
         if (iptv == _currentIptv && urlIdx == null && !_isReplayMode && activePlayer.error == null) return
 
@@ -668,9 +668,15 @@ class LeanbackMainContentState(
     /**
      * 回放时快进/快退到绝对位置（距片段开头 targetMs 毫秒），供触屏拖拽进度条使用
      */
-    fun seekReplayToPosition(targetMs: Long) {
+    fun seekReplayToPosition(targetMs: Long, preservePause: Boolean = false) {
         if (!_isReplayMode) return
-        seekToProgramme(_replayProgramme ?: return, targetMs)
+        seekToProgramme(_replayProgramme ?: return, targetMs, preservePause = preservePause)
+    }
+
+    fun skipTabletReplay(offsetMs: Long) {
+        if (!_isReplayMode) return
+        if (!_isReplayPaused) updateReplayPosition()
+        seekReplayToPosition(_replayCurrentPositionMs + offsetMs, preservePause = true)
     }
 
     /**
@@ -758,6 +764,7 @@ class LeanbackMainContentState(
         programme: EpgProgramme,
         targetMs: Long,
         resetRetries: Boolean = true,
+        preservePause: Boolean = false,
     ): Boolean {
         val now = System.currentTimeMillis()
         val catchupEndAt = minOf(programme.endAt, now)
@@ -781,12 +788,11 @@ class LeanbackMainContentState(
             replayRetryCount = 0
             replayRetryProgressBaselineMs = offset
         }
-        // seek 后强制恢复播放：pause 后 prepare 不会自动恢复 playWhenReady
-        _isReplayPaused = false
+        _isReplayPaused = preservePause && _isReplayPaused
         pendingRecovery = null
         beginPlaybackAttempt()
         activePlayer.prepare(catchupUrl)
-        if (!playbackSuspended) activePlayer.play()
+        if (!playbackSuspended && !_isReplayPaused) activePlayer.play()
         startReplayProgressTracking()
         return true
     }

@@ -5,13 +5,20 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +34,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.alexzhirkevich.qrose.options.QrBallShape
@@ -40,7 +48,9 @@ import top.yogiczy.mytv.ui.rememberLeanbackChildPadding
 import top.yogiczy.mytv.ui.screens.leanback.components.LeanbackVisible
 import top.yogiczy.mytv.ui.screens.leanback.main.components.LeanbackBackPressHandledArea
 import top.yogiczy.mytv.ui.screens.leanback.main.components.LeanbackMainContent
+import top.yogiczy.mytv.ui.screens.leanback.settings.LeanbackSettingsCategories
 import top.yogiczy.mytv.ui.screens.leanback.settings.LeanbackSettingsScreen
+import top.yogiczy.mytv.ui.screens.leanback.tablet.LocalTabletControls
 import top.yogiczy.mytv.ui.theme.LeanbackTheme
 import top.yogiczy.mytv.ui.utils.HttpServer
 import top.yogiczy.mytv.ui.utils.LiveSettingsBus
@@ -73,13 +83,17 @@ fun LeanbackMainScreen(
             )
         }
 
-        is LeanbackMainUiState.Loading -> LeanbackMainSettingsHandle(onBackPressed = onBackPressed) {
+        is LeanbackMainUiState.Loading -> LeanbackMainSettingsHandle(
+            onBackPressed = onBackPressed,
+            tabletMessage = s.message,
+        ) {
             LeanbackMainScreenLoading { s.message }
         }
 
         is LeanbackMainUiState.Error -> LeanbackMainSettingsHandle(
             onBackPressed = onBackPressed,
             onRetry = { mainViewModel.retry() },
+            tabletMessage = s.message,
         ) {
             LeanbackMainScreenError({ s.message })
         }
@@ -208,11 +222,26 @@ private fun LeanbackMainScreenErrorLongPreview() {
 private fun LeanbackMainSettingsHandle(
     modifier: Modifier = Modifier,
     onBackPressed: () -> Unit = {},
-    onRetry: () -> Unit = {},
+    onRetry: (() -> Unit)? = null,
+    tabletMessage: String? = null,
     content: @Composable () -> Unit,
 ) {
-    val focusRequester = remember { FocusRequester() }
     var showSettings by remember { mutableStateOf(false) }
+    if (LocalTabletControls.current) {
+        LeanbackBackPressHandledArea(
+            onBackPressed = { if (showSettings) showSettings = false else onBackPressed() },
+            modifier = modifier.fillMaxSize(),
+        ) {
+            if (showSettings) LeanbackSettingsScreen(
+                onClose = { showSettings = false },
+                initialCategory = LeanbackSettingsCategories.IPTV,
+            )
+            else TabletSourceScreen(tabletMessage, onRetry, onOpenSettings = { showSettings = true })
+        }
+        return
+    }
+
+    val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
@@ -224,11 +253,11 @@ private fun LeanbackMainSettingsHandle(
                 .focusRequester(focusRequester)
                 .focusable()
                 .tvTouchClickable(
-                    onClick = onRetry,
+                    onClick = { onRetry?.invoke() },
                     onDoubleClick = { showSettings = true },
                 )
                 .handleLeanbackKeyEvents(
-                    onSelect = onRetry,
+                    onSelect = { onRetry?.invoke() },
                     onSettings = {
                         showSettings = true
                     },
@@ -238,6 +267,46 @@ private fun LeanbackMainSettingsHandle(
 
             LeanbackVisible({ showSettings }) {
                 LeanbackSettingsScreen(onClose = { showSettings = false })
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabletSourceScreen(message: String?, onRetry: (() -> Unit)?, onOpenSettings: () -> Unit) {
+    val loading = onRetry == null
+    Box(
+        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier.sizeIn(maxWidth = 460.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            shape = MaterialTheme.shapes.extraLarge,
+        ) {
+            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    if (loading) CircularProgressIndicator(Modifier.sizeIn(maxWidth = 28.dp, maxHeight = 28.dp))
+                    Text(
+                        if (loading) "正在加载频道" else "无法加载频道",
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                }
+                if (!message.isNullOrBlank()) {
+                    Text(
+                        message,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onOpenSettings) { Text("设置直播源") }
+                    if (onRetry != null) OutlinedButton(onClick = onRetry) { Text("重试") }
+                }
             }
         }
     }

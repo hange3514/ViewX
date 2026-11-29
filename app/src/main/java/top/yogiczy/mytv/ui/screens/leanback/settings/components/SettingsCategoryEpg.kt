@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +35,7 @@ import top.yogiczy.mytv.data.repositories.epg.EpgRepository
 import top.yogiczy.mytv.data.utils.Constants
 import top.yogiczy.mytv.ui.screens.leanback.components.LeanbackQrcodeDialog
 import top.yogiczy.mytv.ui.screens.leanback.settings.LeanbackSettingsViewModel
+import top.yogiczy.mytv.ui.screens.leanback.tablet.LocalTabletControls
 import top.yogiczy.mytv.ui.screens.leanback.toast.LeanbackToastState
 import top.yogiczy.mytv.ui.theme.LeanbackTheme
 import top.yogiczy.mytv.ui.utils.HttpServer
@@ -51,19 +51,20 @@ fun LeanbackSettingsCategoryEpg(
     settingsViewModel: LeanbackSettingsViewModel = viewModel(),
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val tablet = LocalTabletControls.current
 
     TvLazyColumn(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(vertical = 10.dp),
     ) {
+        if (tablet) item(key = "epg-address") { LeanbackSettingsEpgAddressItem(settingsViewModel) }
+
         item {
             LeanbackSettingsCategoryListItem(
                 headlineContent = "节目单启用",
                 supportingContent = "首次加载时可能会有跳帧风险",
-                trailingContent = {
-                    Switch(checked = settingsViewModel.epgEnable, onCheckedChange = null)
-                },
+                checked = settingsViewModel.epgEnable,
                 onSelected = {
                     settingsViewModel.epgEnable = !settingsViewModel.epgEnable
                     LiveSettingsBus.requestEpgRefresh()
@@ -75,9 +76,7 @@ fun LeanbackSettingsCategoryEpg(
             LeanbackSettingsCategoryListItem(
                 headlineContent = "节目单回放",
                 supportingContent = "在节目单中选择已结束的节目进行回放",
-                trailingContent = {
-                    Switch(checked = settingsViewModel.epgReplayEnable, onCheckedChange = null)
-                },
+                checked = settingsViewModel.epgReplayEnable,
                 onSelected = {
                     settingsViewModel.epgReplayEnable = !settingsViewModel.epgReplayEnable
                 },
@@ -91,15 +90,15 @@ fun LeanbackSettingsCategoryEpg(
                 headlineContent = "节目单刷新间隔",
                 supportingContent = "启动或切换直播源时，超出间隔才重新下载",
                 trailingContent = if (settingsViewModel.epgRefreshTimeThreshold == 0) {
-                    "自动（30 分钟）"
+                    if (tablet) "自动" else "自动（30 分钟）"
                 } else {
                     "${settingsViewModel.epgRefreshTimeThreshold} 小时"
                 },
                 onSelected = { showDialog = true },
-                onLongSelected = {
+                onLongSelected = if (tablet) null else ({
                     settingsViewModel.epgRefreshTimeThreshold = 0
                     LiveSettingsBus.requestEpgRefresh()
-                },
+                }),
             )
 
             LeanbackSettingsValueSelectDialog(
@@ -117,40 +116,7 @@ fun LeanbackSettingsCategoryEpg(
             )
         }
 
-        item {
-            var showDialog by remember { mutableStateOf(false) }
-
-            LeanbackSettingsCategoryListItem(
-                headlineContent = "自定义节目单",
-                supportingContent = if (settingsViewModel.epgXmlUrl != Constants.EPG_XML_URL)
-                    settingsViewModel.epgXmlUrl else null,
-                trailingContent = if (settingsViewModel.epgXmlUrl != Constants.EPG_XML_URL) "已启用" else "未启用",
-                onSelected = { showDialog = true },
-                remoteConfig = true,
-            )
-
-            LeanbackSettingsEpgSourceHistoryDialog(
-                showDialogProvider = { showDialog },
-                onDismissRequest = { showDialog = false },
-                epgXmlUrlHistoryProvider = {
-                    settingsViewModel.epgXmlUrlHistoryList.filter {
-                        it != Constants.EPG_XML_URL
-                    }.toImmutableList()
-                },
-                currentEpgXmlUrlProvider = { settingsViewModel.epgXmlUrl },
-                onSelected = {
-                    showDialog = false
-                    if (settingsViewModel.epgXmlUrl != it) {
-                        settingsViewModel.epgXmlUrl = it
-                        LiveSettingsBus.requestEpgRefresh()
-                        LeanbackToastState.I.showToast("节目单地址已切换，正在刷新...")
-                    }
-                },
-                onDeleted = {
-                    settingsViewModel.epgXmlUrlHistoryList -= it
-                }
-            )
-        }
+        if (!tablet) item(key = "epg-address") { LeanbackSettingsEpgAddressItem(settingsViewModel) }
 
         item {
             LeanbackSettingsCategoryListItem(
@@ -164,6 +130,61 @@ fun LeanbackSettingsCategoryEpg(
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun LeanbackSettingsEpgAddressItem(settingsViewModel: LeanbackSettingsViewModel) {
+    var showDialog by remember { mutableStateOf(false) }
+    val tablet = LocalTabletControls.current
+    val applyAddress: (String) -> Unit = { address ->
+        showDialog = false
+        if (settingsViewModel.epgXmlUrl != address) {
+            if (tablet && address != Constants.EPG_XML_URL) {
+                settingsViewModel.epgXmlUrlHistoryList += address
+            }
+            settingsViewModel.epgXmlUrl = address
+            LiveSettingsBus.requestEpgRefresh()
+            LeanbackToastState.I.showToast("节目单地址已切换，正在刷新...")
+        }
+    }
+    val removeHistory: (String) -> Unit = { settingsViewModel.epgXmlUrlHistoryList -= it }
+
+    LeanbackSettingsCategoryListItem(
+        headlineContent = "自定义节目单",
+        supportingContent = if (settingsViewModel.epgXmlUrl != Constants.EPG_XML_URL)
+            settingsViewModel.epgXmlUrl else null,
+        trailingContent = if (settingsViewModel.epgXmlUrl != Constants.EPG_XML_URL) "已启用" else "未启用",
+        onSelected = { showDialog = true },
+        remoteConfig = !tablet,
+    )
+
+    if (tablet) {
+        if (showDialog) {
+            TabletSourceAddressDialog(
+                title = "自定义节目单",
+                addressLabel = "节目单地址",
+                currentAddress = settingsViewModel.epgXmlUrl,
+                defaultAddress = Constants.EPG_XML_URL,
+                history = settingsViewModel.epgXmlUrlHistoryList,
+                onDismiss = { showDialog = false },
+                onApply = applyAddress,
+                onRemoveHistory = removeHistory,
+            )
+        }
+    } else {
+        LeanbackSettingsEpgSourceHistoryDialog(
+            showDialogProvider = { showDialog },
+            onDismissRequest = { showDialog = false },
+            epgXmlUrlHistoryProvider = {
+                settingsViewModel.epgXmlUrlHistoryList.filter {
+                    it != Constants.EPG_XML_URL
+                }.toImmutableList()
+            },
+            currentEpgXmlUrlProvider = { settingsViewModel.epgXmlUrl },
+            onSelected = applyAddress,
+            onDeleted = removeHistory,
+        )
     }
 }
 

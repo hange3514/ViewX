@@ -3,7 +3,6 @@ package top.yogiczy.mytv.ui.screens.leanback.settings.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -27,9 +26,7 @@ fun LeanbackSettingsCategoryDebug(
             LeanbackSettingsCategoryListItem(
                 headlineContent = "显示FPS",
                 supportingContent = "在屏幕左上角显示fps和柱状图",
-                trailingContent = {
-                    Switch(checked = settingsViewModel.debugShowFps, onCheckedChange = null)
-                },
+                checked = settingsViewModel.debugShowFps,
                 onSelected = {
                     settingsViewModel.debugShowFps = !settingsViewModel.debugShowFps
                 },
@@ -40,12 +37,7 @@ fun LeanbackSettingsCategoryDebug(
             LeanbackSettingsCategoryListItem(
                 headlineContent = "显示播放器信息",
                 supportingContent = "显示播放器详细信息（编码、解码器、采样率等）",
-                trailingContent = {
-                    Switch(
-                        checked = settingsViewModel.debugShowVideoPlayerMetadata,
-                        onCheckedChange = null
-                    )
-                },
+                checked = settingsViewModel.debugShowVideoPlayerMetadata,
                 onSelected = {
                     settingsViewModel.debugShowVideoPlayerMetadata =
                         !settingsViewModel.debugShowVideoPlayerMetadata

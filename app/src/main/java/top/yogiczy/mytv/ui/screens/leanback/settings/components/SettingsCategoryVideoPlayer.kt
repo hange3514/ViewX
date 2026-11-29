@@ -15,37 +15,53 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.foundation.lazy.list.TvLazyColumn
 import top.yogiczy.mytv.ui.screens.leanback.settings.LeanbackSettingsViewModel
+import top.yogiczy.mytv.ui.screens.leanback.tablet.LocalTabletControls
 import top.yogiczy.mytv.ui.theme.LeanbackTheme
 import top.yogiczy.mytv.ui.utils.SP
 import top.yogiczy.mytv.utils.humanizeMs
-import kotlin.math.max
 
 @Composable
 fun LeanbackSettingsCategoryVideoPlayer(
     modifier: Modifier = Modifier,
     settingsViewModel: LeanbackSettingsViewModel = viewModel(),
 ) {
+    val tablet = LocalTabletControls.current
     TvLazyColumn(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(vertical = 10.dp),
     ) {
         item {
+            var showRatioPicker by remember { mutableStateOf(false) }
+            val ratios = SP.VideoPlayerAspectRatio.entries
+            fun label(ratio: SP.VideoPlayerAspectRatio) = when (ratio) {
+                SP.VideoPlayerAspectRatio.ORIGINAL -> "原始"
+                SP.VideoPlayerAspectRatio.SIXTEEN_NINE -> "16:9"
+                SP.VideoPlayerAspectRatio.FOUR_THREE -> "4:3"
+                SP.VideoPlayerAspectRatio.AUTO -> "自动拉伸"
+            }
             LeanbackSettingsCategoryListItem(
                 headlineContent = "全局画面比例",
-                trailingContent = when (settingsViewModel.videoPlayerAspectRatio) {
-                    SP.VideoPlayerAspectRatio.ORIGINAL -> "原始"
-                    SP.VideoPlayerAspectRatio.SIXTEEN_NINE -> "16:9"
-                    SP.VideoPlayerAspectRatio.FOUR_THREE -> "4:3"
-                    SP.VideoPlayerAspectRatio.AUTO -> "自动拉伸"
-                },
+                trailingContent = label(settingsViewModel.videoPlayerAspectRatio),
                 onSelected = {
-                    settingsViewModel.videoPlayerAspectRatio =
-                        SP.VideoPlayerAspectRatio.entries.let {
-                            it[(it.indexOf(settingsViewModel.videoPlayerAspectRatio) + 1) % it.size]
-                        }
+                    if (tablet) {
+                        showRatioPicker = true
+                    } else {
+                        val current = ratios.indexOf(settingsViewModel.videoPlayerAspectRatio)
+                        settingsViewModel.videoPlayerAspectRatio = ratios[(current + 1) % ratios.size]
+                    }
                 },
             )
+            if (tablet) {
+                LeanbackSettingsValueSelectDialog(
+                    showDialogProvider = { showRatioPicker },
+                    onDismissRequest = { showRatioPicker = false },
+                    title = "全局画面比例",
+                    options = ratios.map { label(it) to it },
+                    currentValueProvider = { settingsViewModel.videoPlayerAspectRatio },
+                    onSelected = { settingsViewModel.videoPlayerAspectRatio = it },
+                )
+            }
         }
 
 

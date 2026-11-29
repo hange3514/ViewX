@@ -3,7 +3,6 @@ package top.yogiczy.mytv.ui.screens.leanback.settings.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,8 +50,10 @@ fun LeanbackSettingsCategoryUpdate(
 
                             else -> {
                                 LeanbackToastState.I.showToast("正在检查更新...")
-                                updateViewModel.checkUpdate(versionName)
-                                if (updateViewModel.isUpdateAvailable) {
+                                val checked = updateViewModel.checkUpdate(versionName)
+                                if (!checked) {
+                                    LeanbackToastState.I.showToast("检查更新失败，请稍后重试")
+                                } else if (updateViewModel.isUpdateAvailable) {
                                     updateViewModel.showDialog = true
                                 } else {
                                     LeanbackToastState.I.showToast("当前已是最新版本")
@@ -69,9 +70,7 @@ fun LeanbackSettingsCategoryUpdate(
                 headlineContent = "更新强提醒",
                 supportingContent = if (settingsViewModel.updateForceRemind) "检测到新版本时会弹窗提醒"
                 else "检测到新版本时仅在左上角提示",
-                trailingContent = {
-                    Switch(checked = settingsViewModel.updateForceRemind, onCheckedChange = null)
-                },
+                checked = settingsViewModel.updateForceRemind,
                 onSelected = {
                     settingsViewModel.updateForceRemind = !settingsViewModel.updateForceRemind
                 },

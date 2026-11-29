@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,6 +37,7 @@ import top.yogiczy.mytv.data.repositories.iptv.IptvRepository
 import top.yogiczy.mytv.data.utils.Constants
 import top.yogiczy.mytv.ui.screens.leanback.components.LeanbackQrcodeDialog
 import top.yogiczy.mytv.ui.screens.leanback.settings.LeanbackSettingsViewModel
+import top.yogiczy.mytv.ui.screens.leanback.tablet.LocalTabletControls
 import top.yogiczy.mytv.ui.screens.leanback.toast.LeanbackToastState
 import top.yogiczy.mytv.ui.theme.LeanbackTheme
 import top.yogiczy.mytv.ui.utils.HttpServer
@@ -52,22 +54,20 @@ fun LeanbackSettingsCategoryIptv(
     settingsViewModel: LeanbackSettingsViewModel = viewModel(),
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val tablet = LocalTabletControls.current
 
     TvLazyColumn(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(vertical = 10.dp),
     ) {
-        item {
+        if (tablet) item(key = "iptv-address") { LeanbackSettingsIptvAddressItem(settingsViewModel) }
+
+        if (!tablet) item {
             LeanbackSettingsCategoryListItem(
                 headlineContent = "数字选台",
                 supportingContent = "通过数字选择频道",
-                trailingContent = {
-                    Switch(
-                        checked = settingsViewModel.iptvChannelNoSelectEnable,
-                        onCheckedChange = null
-                    )
-                },
+                checked = settingsViewModel.iptvChannelNoSelectEnable,
                 onSelected = {
                     settingsViewModel.iptvChannelNoSelectEnable =
                         !settingsViewModel.iptvChannelNoSelectEnable
@@ -75,17 +75,12 @@ fun LeanbackSettingsCategoryIptv(
             )
         }
 
-        item {
+        if (!tablet) item {
             LeanbackSettingsCategoryListItem(
                 headlineContent = "换台反转",
                 supportingContent = if (settingsViewModel.iptvChannelChangeFlip) "方向键上：下一个频道；方向键下：上一个频道"
                 else "方向键上：上一个频道；方向键下：下一个频道",
-                trailingContent = {
-                    Switch(
-                        checked = settingsViewModel.iptvChannelChangeFlip,
-                        onCheckedChange = null
-                    )
-                },
+                checked = settingsViewModel.iptvChannelChangeFlip,
                 onSelected = {
                     settingsViewModel.iptvChannelChangeFlip =
                         !settingsViewModel.iptvChannelChangeFlip
@@ -97,12 +92,7 @@ fun LeanbackSettingsCategoryIptv(
             LeanbackSettingsCategoryListItem(
                 headlineContent = "换台预缓冲",
                 supportingContent = "当前频道缓冲充足时预读候选频道，可能增加流量",
-                trailingContent = {
-                    Switch(
-                        checked = settingsViewModel.iptvPrebufferEnable,
-                        onCheckedChange = null,
-                    )
-                },
+                checked = settingsViewModel.iptvPrebufferEnable,
                 onSelected = {
                     settingsViewModel.iptvPrebufferEnable =
                         !settingsViewModel.iptvPrebufferEnable
@@ -114,9 +104,7 @@ fun LeanbackSettingsCategoryIptv(
             LeanbackSettingsCategoryListItem(
                 headlineContent = "直播源精简",
                 supportingContent = if (settingsViewModel.iptvSourceSimplify) "显示精简直播源(仅央视、地方卫视)" else "显示完整直播源",
-                trailingContent = {
-                    Switch(checked = settingsViewModel.iptvSourceSimplify, onCheckedChange = null)
-                },
+                checked = settingsViewModel.iptvSourceSimplify,
                 onSelected = {
                     settingsViewModel.iptvSourceSimplify = !settingsViewModel.iptvSourceSimplify
                 },
@@ -128,12 +116,10 @@ fun LeanbackSettingsCategoryIptv(
 
             LeanbackSettingsCategoryListItem(
                 headlineContent = "直播源缓存时间",
-                supportingContent = "短按选择，长按设为0小时",
+                supportingContent = if (tablet) null else "短按选择，长按设为0小时",
                 trailingContent = settingsViewModel.iptvSourceCacheTime.humanizeMs(),
                 onSelected = { showDialog = true },
-                onLongSelected = {
-                    settingsViewModel.iptvSourceCacheTime = 0
-                },
+                onLongSelected = if (tablet) null else ({ settingsViewModel.iptvSourceCacheTime = 0 }),
             )
 
             LeanbackSettingsValueSelectDialog(
@@ -148,37 +134,7 @@ fun LeanbackSettingsCategoryIptv(
             )
         }
 
-        item {
-            var showDialog by remember { mutableStateOf(false) }
-
-            LeanbackSettingsCategoryListItem(
-                headlineContent = "自定义直播源",
-                supportingContent = if (settingsViewModel.iptvSourceUrl != Constants.IPTV_SOURCE_URL) settingsViewModel.iptvSourceUrl else null,
-                trailingContent = if (settingsViewModel.iptvSourceUrl != Constants.IPTV_SOURCE_URL) "已启用" else "未启用",
-                onSelected = { showDialog = true },
-                remoteConfig = true,
-            )
-
-            LeanbackSettingsIptvSourceHistoryDialog(showDialogProvider = { showDialog },
-                onDismissRequest = { showDialog = false },
-                iptvSourceHistoryProvider = {
-                    settingsViewModel.iptvSourceUrlHistoryList.filter {
-                        it != Constants.IPTV_SOURCE_URL
-                    }.toImmutableList()
-                },
-                currentIptvSourceProvider = { settingsViewModel.iptvSourceUrl },
-                onSelected = {
-                    showDialog = false
-                    if (settingsViewModel.iptvSourceUrl != it) {
-                        settingsViewModel.iptvSourceUrl = it
-                        LiveSettingsBus.requestIptvReload()
-                        LeanbackToastState.I.showToast("直播源已切换，正在刷新...")
-                    }
-                },
-                onDeleted = {
-                    settingsViewModel.iptvSourceUrlHistoryList -= it
-                })
-        }
+        if (!tablet) item(key = "iptv-address") { LeanbackSettingsIptvAddressItem(settingsViewModel) }
 
         item {
             var showDialog by remember { mutableStateOf(false) }
@@ -222,6 +178,60 @@ fun LeanbackSettingsCategoryIptv(
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun LeanbackSettingsIptvAddressItem(settingsViewModel: LeanbackSettingsViewModel) {
+    var showDialog by remember { mutableStateOf(false) }
+    val tablet = LocalTabletControls.current
+    val applySource: (String) -> Unit = { source ->
+        showDialog = false
+        if (settingsViewModel.iptvSourceUrl != source) {
+            if (tablet && source != Constants.IPTV_SOURCE_URL) {
+                settingsViewModel.iptvSourceUrlHistoryList += source
+            }
+            settingsViewModel.iptvSourceUrl = source
+            LiveSettingsBus.requestIptvReload()
+            LeanbackToastState.I.showToast("直播源已切换，正在刷新...")
+        }
+    }
+    val removeHistory: (String) -> Unit = { settingsViewModel.iptvSourceUrlHistoryList -= it }
+
+    LeanbackSettingsCategoryListItem(
+        headlineContent = "自定义直播源",
+        supportingContent = if (settingsViewModel.iptvSourceUrl != Constants.IPTV_SOURCE_URL) settingsViewModel.iptvSourceUrl else null,
+        trailingContent = if (settingsViewModel.iptvSourceUrl != Constants.IPTV_SOURCE_URL) "已启用" else "未启用",
+        onSelected = { showDialog = true },
+        remoteConfig = !tablet,
+    )
+
+    if (tablet) {
+        if (showDialog) {
+            TabletSourceAddressDialog(
+                title = "自定义直播源",
+                addressLabel = "直播源地址",
+                currentAddress = settingsViewModel.iptvSourceUrl,
+                defaultAddress = Constants.IPTV_SOURCE_URL,
+                history = settingsViewModel.iptvSourceUrlHistoryList,
+                onDismiss = { showDialog = false },
+                onApply = applySource,
+                onRemoveHistory = removeHistory,
+            )
+        }
+    } else {
+        LeanbackSettingsIptvSourceHistoryDialog(
+            showDialogProvider = { showDialog },
+            onDismissRequest = { showDialog = false },
+            iptvSourceHistoryProvider = {
+                settingsViewModel.iptvSourceUrlHistoryList.filter {
+                    it != Constants.IPTV_SOURCE_URL
+                }.toImmutableList()
+            },
+            currentIptvSourceProvider = { settingsViewModel.iptvSourceUrl },
+            onSelected = applySource,
+            onDeleted = removeHistory,
+        )
     }
 }
 
@@ -363,6 +373,14 @@ private fun LeanbackSettingsIptvGroupVisibleDialog(
     var groupNames by remember { mutableStateOf<List<String>>(emptyList()) }
     var loadFailed by remember { mutableStateOf(false) }
     var changed by remember { mutableStateOf(false) }
+    val tablet = LocalTabletControls.current
+    val finish = {
+        if (changed) {
+            LeanbackToastState.I.showToast("分组显示已更新，正在刷新...")
+            LiveSettingsBus.requestIptvReload()
+        }
+        onDismissRequest()
+    }
 
     LaunchedEffect(Unit) {
         try {
@@ -380,14 +398,11 @@ private fun LeanbackSettingsIptvGroupVisibleDialog(
     AlertDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
         modifier = modifier,
-        onDismissRequest = {
-            if (changed) {
-                LeanbackToastState.I.showToast("分组显示已更新，正在刷新...")
-                LiveSettingsBus.requestIptvReload()
-            }
-            onDismissRequest()
+        onDismissRequest = finish,
+        confirmButton = {
+            if (tablet) TextButton(onClick = finish) { Text("完成") }
+            else Text(text = "短按切换显示/隐藏；返回键关闭并生效")
         },
-        confirmButton = { Text(text = "短按切换显示/隐藏；返回键关闭并生效") },
         title = { Text("频道分组显示管理") },
         text = {
             when {
@@ -399,31 +414,31 @@ private fun LeanbackSettingsIptvGroupVisibleDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(groupNames, key = { it }) { groupName ->
+                        val visible = groupName !in settingsViewModel.iptvSourceHiddenGroupList
+                        val toggleGroup = {
+                            changed = true
+                            val current = SP.iptvSourceHiddenGroupList
+                            settingsViewModel.iptvSourceHiddenGroupList =
+                                if (groupName in current) current - groupName else current + groupName
+                        }
+                        if (tablet) {
+                            LeanbackSettingsCategoryListItem(
+                                headlineContent = groupName,
+                                checked = visible,
+                                onSelected = toggleGroup,
+                            )
+                            return@items
+                        }
                         val focusRequester = remember { FocusRequester() }
                         var isFocused by remember { mutableStateOf(false) }
-                        val hiddenGroups = settingsViewModel.iptvSourceHiddenGroupList
-                        val visible = groupName !in hiddenGroups
 
                         androidx.tv.material3.ListItem(
                             modifier = Modifier
                                 .focusRequester(focusRequester)
                                 .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
-                                .tvTouchClickable(onClick = {
-                                    changed = true
-                                    val current = SP.iptvSourceHiddenGroupList
-                                    settingsViewModel.iptvSourceHiddenGroupList =
-                                        if (groupName in current) current - groupName
-                                        else current + groupName
-                                }),
+                                .tvTouchClickable(onClick = toggleGroup),
                             selected = false,
-                            // 触摸/遥控器统一点按切换；直接从 SP 读写避免捕获过期集合
-                            onClick = {
-                                changed = true
-                                val current = SP.iptvSourceHiddenGroupList
-                                settingsViewModel.iptvSourceHiddenGroupList =
-                                    if (groupName in current) current - groupName
-                                    else current + groupName
-                            },
+                            onClick = toggleGroup,
                             headlineContent = {
                                 androidx.tv.material3.Text(
                                     text = groupName,
